@@ -113,7 +113,7 @@ read -s JIRA_API_TOKEN && export JIRA_API_TOKEN     # paste the token; nothing i
 | Command | What it does |
 |---|---|
 | `scripts/jira_tool.py cases [--dry-run]` | Create one Task per test case in `jira/test_cases.json` (TC-01 to TC-09). Cases that already exist are skipped |
-| `scripts/jira_tool.py bug --title T --body B [--dry-run]` | Create a Bug using the defect template. `--ci` reuses the open `ci-failure` bug and adds a comment |
+| `scripts/jira_tool.py bug --title T --body B [--label L] [--severity S] [--priority P1-P3] [--dry-run]` | Create a Bug using the defect template. `--label` is repeatable, `--severity` adds `severity-S`. `--ci` reuses the open `ci-failure` bug and adds a comment |
 | `scripts/jira_tool.py filters [--dry-run]` | Create the saved filters the Jira dashboard uses (Test Cases, Open Bugs, Critical Bugs, CI Failures) |
 
 The space needs a work type named `Bug`; set `JIRA_BUG_TYPE` if yours has another

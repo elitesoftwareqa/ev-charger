@@ -79,6 +79,8 @@ and results: [docs/EV-Charger-QA-Flow-Test-Cases.docx](docs/EV-Charger-QA-Flow-T
 A day of QA work: [docs/EV-Charger-QA-Day-in-the-Life.docx](docs/EV-Charger-QA-Day-in-the-Life.docx).
 How a run is executed, recorded and closed, and how a bug is filed: [docs/EV-Charger-QA-Test-Execution-and-Bug-Filing.docx](docs/EV-Charger-QA-Test-Execution-and-Bug-Filing.docx).
 
+How the telemetry tools work, how to test them and file bugs for them: [docs/EV-Charger-QA-Telemetry-System.docx](docs/EV-Charger-QA-Telemetry-System.docx).
+
 ## Bug tracking in Jira
 
 Test cases and bugs live in the Jira space `EVC`. `scripts/jira_tool.py` loads the

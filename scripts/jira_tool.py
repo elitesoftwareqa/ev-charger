@@ -127,8 +127,11 @@ h3. Actual result
 def cmd_bug(a):
     build = a.build or os.environ.get("GITHUB_SHA", "unknown")[:7]
     body = a.body if a.ci else BUG_TEMPLATE.format(body=a.body, build=build)
+    labels = ["ci-failure"] if a.ci else ["defect"]
+    labels += a.label + ([f"severity-{a.severity}"] if a.severity else [])
+    priority = PRIORITY[a.priority] if a.priority else ("High" if a.ci else "Medium")
     if a.dry_run:
-        print(f"[dry run] summary: {a.title}\n{body}")
+        print(f"[dry run] summary: {a.title}\npriority: {priority}\nlabels: {', '.join(labels)}\n{body}")
         return
     c = cfg()
     jql = f'project = {c["JIRA_PROJECT"]} AND labels = "ci-failure" AND statusCategory != Done'
@@ -140,10 +143,9 @@ def cmd_bug(a):
             sys.exit(f"comment failed ({st}): {data}")
         print(f"commented on {key}")
         return
-    labels = ["ci-failure"] if a.ci else ["defect"]
     print("created", create(c, {"project": {"key": c["JIRA_PROJECT"]}, "summary": a.title, "description": body,
                                 "issuetype": {"name": os.environ.get("JIRA_BUG_TYPE", "Bug")}, "labels": labels,
-                                "priority": {"name": "High" if a.ci else "Medium"}}))
+                                "priority": {"name": priority}}))
 
 
 FILTERS = [
@@ -151,6 +153,7 @@ FILTERS = [
     ("EVC Open Bugs", "project = {p} AND issuetype = Bug AND statusCategory != Done ORDER BY priority DESC, created DESC"),
     ("EVC Critical Bugs", 'project = {p} AND issuetype = Bug AND labels = severity-critical AND statusCategory != Done ORDER BY created DESC'),
     ("EVC CI Failures", 'project = {p} AND labels = ci-failure ORDER BY created DESC'),
+    ("EVC Telemetry Bugs", 'project = {p} AND issuetype = Bug AND labels = telemetry AND statusCategory != Done ORDER BY priority DESC, created DESC'),
 ]
 
 
@@ -178,6 +181,9 @@ def main():
     p = sub.add_parser("cases"); p.add_argument("--dry-run", action="store_true"); p.set_defaults(f=cmd_cases)
     p = sub.add_parser("bug"); p.add_argument("--title", required=True); p.add_argument("--body", required=True)
     p.add_argument("--build"); p.add_argument("--ci", action="store_true", help="CI mode: reuse the open ci-failure bug")
+    p.add_argument("--label", action="append", default=[], help="extra label, repeatable (for example telemetry)")
+    p.add_argument("--severity", choices=["critical", "major", "minor"], help="adds the label severity-<value>")
+    p.add_argument("--priority", choices=["P1", "P2", "P3"], help="P1 Highest, P2 High, P3 Medium (default Medium)")
     p.add_argument("--dry-run", action="store_true"); p.set_defaults(f=cmd_bug)
     p = sub.add_parser("filters"); p.add_argument("--dry-run", action="store_true"); p.set_defaults(f=cmd_filters)
     a = ap.parse_args(); a.f(a)

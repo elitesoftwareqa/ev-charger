@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV Charger Telemetry</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f6f8;--card:#fff;--ink:#12202f;--muted:#4a5a6b;--line:#d5dee8;--grid:#e6ecf2;
+  --navy:#0f1b2d;--ok:#0b7a6e;--ok-soft:#dff1ee;--bad:#b3261e;--bad-soft:#f9dedc;--warn:#8a4b12;--warn-soft:#fbe9dc;
+  --c-battery:#2a78d6;--c-power:#eb6834;--c-cost:#1baf7a;--shadow:0 1px 3px rgba(15,27,45,.12)
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#0e1621;--card:#16212f;--ink:#e6edf4;--muted:#9fb0c2;--line:#2a3a4d;--grid:#223247;
+  --navy:#0a111b;--ok:#3fbfae;--ok-soft:#14332f;--bad:#f2a29b;--bad-soft:#3b1f1d;--warn:#f09a5c;--warn-soft:#3a2818;
+  --c-battery:#3987e5;--c-power:#d95926;--c-cost:#199e70;--shadow:none}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0e1621;--card:#16212f;--ink:#e6edf4;--muted:#9fb0c2;--line:#2a3a4d;--grid:#223247;
+  --navy:#0a111b;--ok:#3fbfae;--ok-soft:#14332f;--bad:#f2a29b;--bad-soft:#3b1f1d;--warn:#f09a5c;--warn-soft:#3a2818;
+  --c-battery:#3987e5;--c-power:#d95926;--c-cost:#199e70;--shadow:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px 16px}
+header .in{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:650}
+header .sub{color:#b9c7d6;font-size:13px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:14px 16px}
+.controls{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.field input,.field select{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
+.field input{width:92px}.field select{min-width:150px}
+.field input:disabled{opacity:.45}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg label{padding:7px 12px;cursor:pointer;font-size:14px;color:var(--ink);background:var(--bg)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{font-weight:650}
+.seg label:has(input:checked){background:var(--ok-soft);color:var(--ok)}
+.seg label:has(input:focus-visible){outline:2px solid var(--ok);outline-offset:-2px}
+button,.btn{font:inherit;font-size:14px;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+button.primary{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:650}
+:root:not([data-theme="light"]) button.primary{color:#07201c}
+button:disabled,.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+button:focus-visible,.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.row{display:grid;gap:12px;margin-top:12px}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.2}
+.tile .u{font-size:13px;font-weight:400;color:var(--muted)}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:650;border:1px solid var(--line);color:var(--muted)}
+header .pill{color:#cfe0ee;border-color:#3b4d63}
+.pill.running{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.error{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+header .pill.running{background:#14332f;color:#3fbfae}
+header .pill.error{background:#3b1f1d;color:#f2a29b}
+.checks{display:flex;gap:10px;align-items:flex-start}
+.checks .ic{font-weight:800;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:13px}
+.checks.ok .ic{background:var(--ok-soft);color:var(--ok)}
+.checks.bad .ic{background:var(--bad-soft);color:var(--bad)}
+.checks.idle .ic{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.checks ul{margin:4px 0 0;padding-left:18px}
+.charts{grid-template-columns:1fr}
+.chartcard{position:relative}
+.chartcard h2{font-size:14px;margin:0 0 2px;font-weight:650}
+.chartcard .sub{font-size:12px;color:var(--muted);margin-bottom:4px}
+.chartcard svg{display:block;width:100%;height:190px;touch-action:pan-y}
+.chartcard:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:8px 10px;font-size:12px;min-width:150px;z-index:3}
+.tip .t{color:var(--muted);margin-bottom:4px}
+.tip .r{display:flex;align-items:center;gap:6px;margin-top:2px}
+.tip .key{width:12px;height:0;border-top:2px solid;flex:none}
+.tip .val{font-weight:650;font-variant-numeric:tabular-nums;margin-left:auto;padding-left:10px}
+.tip .nm{color:var(--muted)}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.card h3{margin:0 0 6px;font-size:14px}
+dl.rc{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}
+dl.rc dt{color:var(--muted)}dl.rc dd{margin:0;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px}
+.muted{color:var(--muted)}
+details summary{cursor:pointer;font-weight:650;font-size:14px}
+.tw{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(3),td:nth-child(3){text-align:left}
+th{color:var(--muted);font-weight:600}
+.err{background:var(--bad-soft);color:var(--bad);border-radius:8px;padding:10px 12px}
+svg text{font-family:inherit}
+@media (max-width:560px){.field input{width:80px}.tile .v{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>EV Charger Telemetry</h1>
+  <span class="sub" id="server"></span>
+  <span class="pill" id="pill" style="margin-left:auto" role="status">Idle</span>
+</div></header>
+<main>
+  <section class="card" aria-label="Run settings">
+    <div class="controls">
+      <div class="field">Mode
+        <div class="seg" role="radiogroup" aria-label="Mode">
+          <label><input type="radio" name="mode" value="drive" checked><span>Run a charge</span></label>
+          <label><input type="radio" name="mode" value="watch"><span>Watch a session</span></label>
+        </div>
+      </div>
+      <label class="field">Charger<select id="charger"></select></label>
+      <label class="field">Budget ($)<input id="budget" type="number" min="1" step="1" value="20"></label>
+      <label class="field">Start battery (%)<input id="battery" type="number" min="0" max="100" step="5" value="20"></label>
+      <label class="field">Step (sim s)<input id="step" type="number" min="1" step="10" value="120"></label>
+      <label class="field">Requested kW<input id="kw" type="number" min="1" step="10" value="150"></label>
+      <label class="field">Pause (real s)<input id="interval" type="number" min="0.05" step="0.1" value="0.5"></label>
+      <button class="primary" id="start">Start run</button>
+      <button id="stop" disabled>Stop</button>
+      <a class="btn" id="csv" href="/api/run.csv" download="telemetry.csv" aria-disabled="true">Download CSV</a>
+    </div>
+    <div id="err" class="err" role="alert" hidden style="margin-top:10px"></div>
+  </section>
+
+  <section class="row tiles" aria-label="Latest reading">
+    <div class="card tile"><div class="k">State</div><div class="v" id="t-state">-</div></div>
+    <div class="card tile"><div class="k">Battery</div><div class="v"><span id="t-batt">-</span><span class="u"> %</span></div></div>
+    <div class="card tile"><div class="k">Energy delivered</div><div class="v"><span id="t-kwh">-</span><span class="u"> kWh</span></div></div>
+    <div class="card tile"><div class="k">Cost so far</div><div class="v"><span id="t-cost">-</span></div></div>
+    <div class="card tile"><div class="k">Power</div><div class="v"><span id="t-kw">-</span><span class="u"> kW</span></div></div>
+  </section>
+
+  <section class="row"><div class="card"><div class="checks idle" id="checks"><span class="ic" aria-hidden="true">-</span><div><strong id="checks-h">No run yet</strong><div class="muted" id="checks-s">Battery and energy never fall, battery stays within 0-100%, and cost equals session fee + kWh x price.</div><ul id="checks-l" hidden></ul></div></div></div></section>
+
+  <section class="row charts" aria-label="Charts" id="charts"></section>
+
+  <section class="row two">
+    <div class="card"><h3>Events and state changes</h3><div class="chips" id="events"></div><p class="muted" id="trans" style="margin:8px 0 0"></p></div>
+    <div class="card" id="receipt-card" hidden><h3>Receipt</h3><dl class="rc" id="receipt"></dl></div>
+  </section>
+
+  <section class="row"><div class="card"><details><summary>Table of every sample</summary>
+    <div class="tw"><table><thead><tr><th>#</th><th>Time (UTC)</th><th>State</th><th id="th-x">Sim time</th><th>Battery %</th><th>kWh</th><th>Cost</th><th>kW</th><th>Events</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </details></div></section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const CHARTS = [
+  {id: "battery", title: "Battery", sub: "State of charge of the car", color: "--c-battery", key: "battery_percent",
+   fmt: v => v.toFixed(1) + "%", fixedMax: 100, area: true, label: "Battery"},
+  {id: "power", title: "Charging power", sub: "Rate during each step (needs Run a charge)", color: "--c-power", key: "power_kw",
+   fmt: v => v.toFixed(1) + " kW", step: true, label: "Power"},
+  {id: "cost", title: "Cost", sub: "Session fee plus energy delivered", color: "--c-cost", key: "cost",
+   fmt: v => "$" + v.toFixed(2), area: true, label: "Cost"}
+];
+let data = {status: "idle", samples: []};
+let hover = -1, timer = null;
+
+function el(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function h(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const mode = () => document.querySelector('input[name="mode"]:checked').value;
+const fmtT = s => { s = Math.round(s); const m = Math.floor(s / 60), r = s % 60;
+  return m === 0 ? s + "s" : r === 0 ? m + " min" : m + "m" + String(r).padStart(2, "0") + "s"; };
+const xOf = (s) => s.sim_seconds !== null && s.sim_seconds !== undefined ? s.sim_seconds : s.n - 1;
+const usesTime = () => data.samples.length > 0 && data.samples[0].sim_seconds !== null;
+
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+function xTicks(max) {
+  const cands = usesTime() ? [60, 120, 300, 600, 900, 1800, 3600, 7200] : [1, 2, 5, 10, 20, 50, 100, 200, 500];
+  const step = cands.find(c => max / c <= 6) || cands[cands.length - 1];
+  const out = [];
+  for (let t = 0; t <= max + 1e-9; t += step) out.push(t);
+  return out;
+}
+
+/* ---- build the three chart cards once ---- */
+const chartEls = {};
+for (const c of CHARTS) {
+  const card = h("div", "card chartcard");
+  card.tabIndex = 0;
+  card.setAttribute("aria-label", c.title + " chart. Use left and right arrow keys to read samples.");
+  card.append(h("h2", "", c.title), h("div", "sub", c.sub));
+  const svg = el("svg", {role: "img", "aria-label": c.title + " over the run"});
+  const tip = h("div", "tip"); tip.hidden = true;
+  card.append(svg, tip);
+  $("charts").append(card);
+  chartEls[c.id] = {card, svg, tip};
+  const pick = ev => {
+    const mp = chartEls[c.id].map; if (!mp || !data.samples.length) return;
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (mp.W / r.width);
+    let best = 0, bd = 1e18;
+    data.samples.forEach((s, i) => { const dd = Math.abs(mp.X(xOf(s)) - px); if (dd < bd) { bd = dd; best = i; } });
+    if (best !== hover) { hover = best; drawCharts(); }
+  };
+  svg.addEventListener("pointermove", pick);
+  svg.addEventListener("pointerdown", pick);
+  svg.addEventListener("pointerleave", () => { hover = -1; drawCharts(); });
+  card.addEventListener("keydown", e => {
+    const n = data.samples.length;
+    if (!n || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    hover = Math.max(0, Math.min(n - 1, (hover < 0 ? n - 1 : hover) + (e.key === "ArrowRight" ? 1 : -1)));
+    drawCharts(true);
+  });
+  card.addEventListener("blur", () => { hover = -1; drawCharts(); });
+}
+
+function drawChart(c) {
+  const {svg, tip, card} = chartEls[c.id];
+  const W = Math.max(280, svg.clientWidth || 400), H = 190;
+  const m = {l: 44, r: 78, t: 10, b: 24};
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+  const surface = css("--card"), grid = css("--grid"), muted = css("--muted"), ink = css("--ink"), col = css(c.color);
+  const pts = data.samples.filter(s => s[c.key] !== null && s[c.key] !== undefined);
+  const xmax = Math.max(1e-9, ...data.samples.map(xOf));
+  const ymax = c.fixedMax || niceMax(Math.max(0, ...pts.map(s => s[c.key])) * 1.05);
+  const X = x => m.l + (x / xmax) * (W - m.l - m.r);
+  const Y = y => H - m.b - (y / ymax) * (H - m.t - m.b);
+
+  for (let i = 0; i <= 4; i++) {            // y grid + ticks
+    const v = ymax * i / 4, y = Y(v);
+    svg.append(el("line", {x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: grid, "stroke-width": 1}));
+    svg.append(el("text", {x: m.l - 6, y: y + 4, "text-anchor": "end", "font-size": 11, fill: muted},
+      c.id === "cost" ? "$" + (v < 10 ? v.toFixed(1) : Math.round(v)) : String(Math.round(v * 10) / 10)));
+  }
+  for (const t of xTicks(xmax)) {            // x ticks
+    svg.append(el("text", {x: X(t), y: H - 6, "text-anchor": "middle", "font-size": 11, fill: muted},
+      usesTime() ? fmtT(t) : String(t + 1)));
+  }
+  if (!pts.length) {
+    svg.append(el("text", {x: W / 2, y: H / 2, "text-anchor": "middle", "font-size": 13, fill: muted},
+      c.id === "power" && data.samples.length ? "Power needs Run a charge mode" : "Waiting for data"));
+    return;
+  }
+  let d = "";
+  if (c.step) {                              // power is a rate over each interval: draw as steps
+    let prevX = null;
+    for (const s of pts) {
+      const x1 = X(xOf(s)), y = Y(s[c.key]);
+      const x0 = prevX === null ? X(xOf(data.samples[Math.max(0, s.n - 2)])) : prevX;
+      d += (d ? " L" : "M") + x0 + " " + y + " L" + x1 + " " + y;
+      prevX = x1;
+    }
+  } else {
+    d = pts.map((s, i) => (i ? "L" : "M") + X(xOf(s)) + " " + Y(s[c.key])).join(" ");
+  }
+  if (c.area) {
+    const last = pts[pts.length - 1], first = pts[0];
+    svg.append(el("path", {d: d + ` L${X(xOf(last))} ${Y(0)} L${X(xOf(first))} ${Y(0)} Z`, fill: col, "fill-opacity": 0.1}));
+  }
+  svg.append(el("path", {d, fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+  const last = pts[pts.length - 1], lx = X(xOf(last)), ly = Y(last[c.key]);
+  svg.append(el("circle", {cx: lx, cy: ly, r: 5, fill: col, stroke: surface, "stroke-width": 2}));
+  svg.append(el("text", {x: lx + 10, y: ly + 4, "font-size": 12, "font-weight": 650, fill: ink}, c.fmt(last[c.key])));
+
+  tip.hidden = hover < 0;
+  if (hover >= 0 && hover < data.samples.length) {
+    const s = data.samples[hover], x = X(xOf(s));
+    svg.append(el("line", {x1: x, x2: x, y1: m.t, y2: H - m.b, stroke: muted, "stroke-width": 1}));
+    if (s[c.key] !== null && s[c.key] !== undefined)
+      svg.append(el("circle", {cx: x, cy: Y(s[c.key]), r: 5, fill: col, stroke: surface, "stroke-width": 2}));
+    fillTip(tip, s);
+    const cw = card.clientWidth, px = svg.getBoundingClientRect().left - card.getBoundingClientRect().left + x;
+    tip.style.top = "44px";
+    tip.style.left = (px > cw / 2 ? Math.max(4, px - tip.offsetWidth - 12) : Math.min(cw - tip.offsetWidth - 4, px + 12)) + "px";
+  }
+  chartEls[c.id].map = {X, W};
+}
+
+function fillTip(tip, s) {
+  tip.replaceChildren();
+  tip.append(h("div", "t", (usesTime() ? "Sim " + fmtT(xOf(s)) : "Sample " + s.n) + " · " + s.state));
+  for (const c of CHARTS) {
+    const v = s[c.key], row = h("div", "r");
+    const key = h("span", "key"); key.style.borderColor = css(c.color);
+    row.append(key, h("span", "nm", c.label), h("span", "val", v === null || v === undefined ? "-" : c.fmt(v)));
+    tip.append(row);
+  }
+  const e = h("div", "r"); e.append(h("span", "nm", "Energy"), h("span", "val", s.energy_kwh.toFixed(3) + " kWh"));
+  tip.append(e);
+}
+function drawCharts() { for (const c of CHARTS) drawChart(c); }
+
+/* ---- the rest of the page ---- */
+function render() {
+  const d = data, S = d.samples, last = S[S.length - 1];
+  const pill = $("pill");
+  pill.textContent = {idle: "Idle", running: "Running", done: "Finished", error: "Error"}[d.status] || d.status;
+  pill.className = "pill " + (d.status === "running" ? "running" : d.status === "error" ? "error" : "");
+  const running = d.status === "running";
+  $("start").disabled = running; $("stop").disabled = !running;
+  document.querySelectorAll(".controls input,.controls select").forEach(i => { i.disabled = running; });
+  if (!running) applyMode();
+  const csv = $("csv"); csv.setAttribute("aria-disabled", S.length ? "false" : "true");
+  csv.tabIndex = S.length ? 0 : -1; csv.style.pointerEvents = S.length ? "" : "none";
+
+  $("err").hidden = !d.error; $("err").textContent = d.error || "";
+  $("t-state").textContent = last ? last.state : "-";
+  $("t-batt").textContent = last ? last.battery_percent.toFixed(1) : "-";
+  $("t-kwh").textContent = last ? last.energy_kwh.toFixed(3) : "-";
+  $("t-cost").textContent = last ? "$" + last.cost.toFixed(2) : "-";
+  const kwv = [...S].reverse().find(s => s.power_kw !== null);
+  $("t-kw").textContent = kwv ? kwv.power_kw.toFixed(1) : "-";
+
+  const box = $("checks"), list = $("checks-l");
+  list.replaceChildren();
+  if (!S.length) {
+    box.className = "checks idle"; box.querySelector(".ic").textContent = "-";
+    $("checks-h").textContent = "No run yet"; list.hidden = true;
+  } else if (d.problems.length) {
+    box.className = "checks bad"; box.querySelector(".ic").textContent = "!";
+    $("checks-h").textContent = d.problems.length + (d.problems.length === 1 ? " check failed" : " checks failed");
+    d.problems.forEach(p => list.append(h("li", "", p))); list.hidden = false;
+  } else {
+    box.className = "checks ok"; box.querySelector(".ic").textContent = "✓";
+    $("checks-h").textContent = running ? "All checks passing so far" : "All checks passed"; list.hidden = true;
+  }
+
+  const ev = $("events"); ev.replaceChildren();
+  d.events.forEach(e => ev.append(h("span", "chip", e)));
+  if (!d.events.length) ev.append(h("span", "muted", "None yet"));
+  $("trans").textContent = d.transitions.length ? "State changes: " + d.transitions.join(", ") : (d.note || "");
+  if (d.transitions.length && d.note) $("trans").textContent += ". " + d.note;
+
+  const rc = $("receipt"); rc.replaceChildren();
+  $("receipt-card").hidden = !d.receipt;
+  if (d.receipt) {
+    const r = d.receipt;
+    [["Delivered", r.energy_delivered_kwh.toFixed(3) + " kWh"], ["Charged", "$" + r.amount_charged.toFixed(2)],
+     ["Released", "$" + r.amount_released.toFixed(2)], ["Energy before to after", r.energy_before_kwh.toFixed(2) + " to " + r.energy_after_kwh.toFixed(2) + " kWh"],
+     ["Energy matches", r.energy_matches ? "yes" : "NO"], ["Paid", r.paid ? "yes" : "NO"]]
+      .forEach(([k, v]) => { rc.append(h("dt", "", k), h("dd", "", v)); });
+  }
+
+  $("th-x").textContent = usesTime() ? "Sim time" : "Sample";
+  const tb = $("rows"); tb.replaceChildren();
+  for (const s of S) {
+    const tr = h("tr");
+    [s.n, s.time, s.state, usesTime() ? fmtT(s.sim_seconds) : "-", s.battery_percent.toFixed(2), s.energy_kwh.toFixed(3),
+     "$" + s.cost.toFixed(2), s.power_kw === null ? "-" : s.power_kw.toFixed(1), s.events]
+      .forEach(v => tr.append(h("td", "", String(v))));
+    tb.append(tr);
+  }
+  drawCharts();
+}
+
+function applyMode() {
+  const drive = mode() === "drive";
+  for (const id of ["budget", "battery", "step", "kw"]) $(id).disabled = !drive;
+  $("start").textContent = drive ? "Start run" : "Start watching";
+}
+
+async function api(path, method, body) {
+  const res = await fetch(path, {method: method || "GET", headers: body ? {"Content-Type": "application/json"} : {},
+    body: body ? JSON.stringify(body) : undefined});
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || res.statusText);
+  return json;
+}
+async function poll() {
+  try { data = await api("/api/run"); } catch (e) { return; }
+  render();
+  if (data.status !== "running" && timer) { clearInterval(timer); timer = null; loadChargers(); }
+}
+function startPolling() { if (!timer) timer = setInterval(poll, 400); }
+
+$("start").addEventListener("click", async () => {
+  $("err").hidden = true;
+  const num = id => parseFloat($(id).value);
+  try {
+    await api("/api/run", "POST", {mode: mode(), charger: $("charger").value, budget: num("budget"),
+      battery_percent: num("battery"), step: num("step"), kw: num("kw"), interval: num("interval")});
+    hover = -1; startPolling(); poll();
+  } catch (e) { $("err").hidden = false; $("err").textContent = e.message; }
+});
+$("stop").addEventListener("click", () => api("/api/stop", "POST", {}).catch(() => {}));
+document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener("change", applyMode));
+new ResizeObserver(() => drawCharts()).observe($("charts"));
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => drawCharts());
+
+async function loadChargers() {
+  try {
+    const list = await api("/api/chargers"), keep = $("charger").value;
+    $("charger").replaceChildren();
+    list.forEach(c => { const o = h("option", "", c.name + (c.in_use ? " (in use)" : "")); o.value = c.name; $("charger").append(o); });
+    $("charger").value = keep || (list.find(c => c.name === "ABB") ? "ABB" : list[0].name);
+    $("server").textContent = list.length + " chargers on the server";
+  } catch (e) { $("err").hidden = false; $("err").textContent = "Cannot reach the charger server: " + e.message; }
+}
+(async function init() {
+  await loadChargers();
+  applyMode();
+  await poll();
+  if (data.status === "running") startPolling();
+  render();
+})();
+</script>
+</body>
+</html>
