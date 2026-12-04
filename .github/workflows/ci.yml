@@ -115,9 +115,26 @@ jobs:
           grep -q "ChargingStopped" api.txt
           docker rm -f evapi
 
+  python:
+    name: Python tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: pip install pytest==9.2.0
+
+      # No C++ build needed: these tests use clients/fake_charger.py.
+      - name: Run Python tests
+        run: pytest -v pytests
+
   jira:
     name: Open Jira bug on failure
-    needs: [test, windows, coverage, docker]
+    needs: [test, windows, coverage, docker, python]
     # Only for pushes to main. Skipped quietly until the four Jira secrets exist.
     if: failure() && github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-24.04
