@@ -4,3 +4,6 @@ build-cli/
 *.db
 *.gcda
 *.gcno
+__pycache__/
+.pytest_cache/
+.venv/
